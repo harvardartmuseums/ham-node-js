@@ -104,7 +104,8 @@ function resolveBaseUrl(option) {
 //
 // Resources.
 //
-// Only object and image have a similarity endpoint, and their signal names differ.
+// Only object and image have a similarity endpoint. Both carry visual and semantic,
+// which mean the same thing on each; the remaining signals differ.
 //
 //------------------------------------------------------------------------------
 const RESOURCES = {
@@ -119,10 +120,10 @@ const RESOURCES = {
     Galleries:       {path: 'gallery',        key: 'galleries'},
     Groups:          {path: 'group',          key: 'groups'},
     Images:          {path: 'image',          key: 'images',
-                      signals: ['semantic', 'perceptual', 'color']},
+                      signals: ['visual', 'semantic', 'perceptual', 'color']},
     Mediums:         {path: 'medium',         key: 'mediums'},
     Objects:         {path: 'object',         key: 'objects',
-                      signals: ['visual', 'concrete', 'interpretive', 'mixed']},
+                      signals: ['visual', 'semantic', 'concrete', 'interpretive', 'mixed']},
     People:          {path: 'person',         key: 'people'},
     Periods:         {path: 'period',         key: 'periods'},
     Places:          {path: 'place',          key: 'places'},

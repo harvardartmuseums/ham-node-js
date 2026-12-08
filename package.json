@@ -1,6 +1,6 @@
 {
   "name": "@harvardartmuseums/ham",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "A Node.js library for the Harvard Art Museums API.",
   "homepage": "https://hvrd.art/api",
   "main": "index.js",

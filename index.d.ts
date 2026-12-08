@@ -347,6 +347,16 @@ declare namespace HAM {
         aggregations?: Record<string, any>;
     }
 
+    /**
+     * What produced an embedding: `service` is the service name, `model` the vendor
+     * identifier. The vector itself is never returned — it is 1,024 numbers — so use
+     * the `visual` signal of `similar()` to compare records by it.
+     */
+    interface EmbeddingProvenance {
+        service: string | null;
+        model: string | null;
+    }
+
     interface ObjectRecord extends HamRecord {
         objectid: number;
         objectnumber?: string;
@@ -364,6 +374,8 @@ declare namespace HAM {
         primaryimageurl?: string | null;
         people?: Array<{role?: string; displayname?: string; personid?: number; displayorder?: number}>;
         accesslevel?: 0 | 1;
+        /** Keyed by what each embedding is of. `image` is the primary image. */
+        embeddings?: {[subject: string]: EmbeddingProvenance | undefined; image?: EmbeddingProvenance};
     }
 
     interface ImageRecord extends HamRecord {
@@ -376,17 +388,20 @@ declare namespace HAM {
         height?: number;
         format?: string;
         accesslevel?: 0 | 1;
+        /** Singular and unkeyed: an image has only itself to embed. */
+        embedding?: EmbeddingProvenance;
     }
 
     //--------------------------------------------------------------------------
     // Similarity
     //
-    // Keyed by signal, so `.visual` exists on an object result and `.perceptual`
-    // on an image one. Signals with no source data come back as empty arrays.
+    // Keyed by signal. Both results carry `.visual` and `.semantic`, which mean the
+    // same thing on each: pixels and prose. `.perceptual` is image only, `.concrete`
+    // object only. Signals with no source data come back as empty arrays.
     // `_score` is comparable within a signal but not across them.
     //--------------------------------------------------------------------------
-    type ObjectSignal = 'visual' | 'concrete' | 'interpretive' | 'mixed';
-    type ImageSignal = 'semantic' | 'perceptual' | 'color';
+    type ObjectSignal = 'visual' | 'semantic' | 'concrete' | 'interpretive' | 'mixed';
+    type ImageSignal = 'visual' | 'semantic' | 'perceptual' | 'color';
 
     type SimilarResult<R, S extends string> = {
         [K in S]: Array<R & {_score: number; _explanation?: unknown}>;
@@ -424,8 +439,12 @@ declare namespace HAM {
         sorts: string[];
         views: string[];
         relationships: Relationship[];
-        /** An empty array on endpoints without similarity. Narrow with `Array.isArray`. */
-        similar: SimilarityInfo | never[];
+        /**
+         * An empty object on endpoints without similarity. Test for `.signals`
+         * rather than using `Array.isArray`: this was an empty array before 3.0,
+         * and a check for one now selects the wrong branch on both.
+         */
+        similar: SimilarityInfo | Record<string, never>;
     }
 
     interface InfoResponse {

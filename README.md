@@ -123,8 +123,10 @@ const {endpoints} = await api.info();          // instance form, key not sent
 endpoints.find(e => e.path === '/object').filters;
 ```
 
-`endpoint.similar` is an object on `/object` and `/image` and an empty array everywhere
-else, so narrow it with `Array.isArray` before reading `.signals`.
+`endpoint.similar` describes the similarity endpoint on `/object` and `/image`, and is an
+empty object everywhere else. Test for `.signals` before reading it. Don't use
+`Array.isArray` — it was an empty array before 3.0, and a check for one now takes the wrong
+branch on every endpoint.
 
 ### Sections
 
@@ -149,10 +151,10 @@ the whole field as it is stored on the record.
 
 ### Similarity
 
-Similarity is computed from the descriptive text attached to each record, so the results
-are not simply other works by the same artist or in the same classification. Each signal
-comes back as its own array, and a record with no source text for a signal gets an empty
-one.
+Similarity is computed from what has been derived about each record — written descriptions
+and the images themselves — rather than from the structured fields, so the results are not
+simply other works by the same artist or in the same classification. Each signal comes back
+as its own array, and a record with no source data for a signal gets an empty one.
 
 ```javascript
 const similar = await api.Objects.similar(299843, {size: 3, fields: ['objectid', 'title']});
@@ -160,16 +162,32 @@ const similar = await api.Objects.similar(299843, {size: 3, fields: ['objectid',
 
 | `api.Objects.similar` | |
 | :-- | :-- |
-| `visual` | Objects that look alike, from descriptions of what each work depicts |
+| `visual` | Objects that look alike, compared image to image |
+| `semantic` | Objects whose descriptions convey similar content |
 | `concrete` | Objects sharing concrete subject matter, such as the things and places shown |
 | `interpretive` | Objects sharing themes, mood or ideas |
 | `mixed` | A blend of the concrete and interpretive signals |
 
 | `api.Images.similar` | |
 | :-- | :-- |
+| `visual` | Images that look alike, compared image to image |
 | `semantic` | Images whose descriptions convey similar content |
-| `perceptual` | Images that look alike, compared pixel to pixel |
+| `perceptual` | Images that are near-copies, compared pixel to pixel |
 | `color` | Images with a similar distribution of color |
+
+`visual` and `semantic` mean the same thing on both resources: `visual` compares the picture,
+`semantic` compares words written about it. They will disagree, which is the point of having
+both.
+
+On images, `visual` and `perceptual` both compare the picture but not in the same way.
+`perceptual` is a hash, so it finds near-copies — crops, rotations, alternate renditions of
+one photograph. `visual` compares a learned embedding, so it finds images that depict similar
+things even when no two pixels match. Two different paintings of a seated figure score far
+apart on `perceptual` and close on `visual`.
+
+`visual` is returned only for records that have been through image embedding, and coverage is
+still being built out, so an empty `visual` array is common and does not mean there is nothing
+to find.
 
 Parameters are `size` (per signal; default 10, max 100 for objects and 1000 for images),
 `fields` and `debug`. There is no paging. Each record carries a `_score` that is comparable
@@ -312,9 +330,26 @@ const provenance = await api.Objects.section(id, 'provenance')
 ## TypeScript
 
 Declarations ship with the package; there is no build step. Similarity results are typed by
-signal, so `result.visual` exists on an object result and `result.perceptual` on an image
-one. Named sorts, views and facets autocomplete while still accepting any field name.
-Records are intentionally loose, since `fields` and `view` change their shape.
+signal, so `result.visual` and `result.semantic` exist on both, `result.perceptual` only on
+an image result and `result.concrete` only on an object one. Named sorts, views and facets
+autocomplete while still accepting any field name. Records are intentionally loose, since
+`fields` and `view` change their shape.
+
+---
+
+## Migrating from 2.x
+
+| 2.x | 3.0 |
+| :-- | :-- |
+| `Objects.similar().visual` matched written descriptions of the work | `visual` compares the primary image itself; the text signal it replaced is now `semantic` |
+| `Images.similar()` had no image-to-image signal | `visual`, from the same embedding, beside the existing `perceptual` hash |
+| `endpoint.similar` was `[]` on endpoints without similarity | `{}`. Test for `.signals`; `Array.isArray` now takes the wrong branch on every endpoint |
+| — | `embedding` on an image record and `embeddings.image` on an object record, naming the model behind the vector |
+
+**`Objects.similar().visual` is the one to look at.** The key did not appear or disappear —
+it changed meaning, from matching prose to matching pixels, at the same type and the same
+shape. Code reading it still runs and still returns objects. If you were relying on it to
+find works described in similar terms, move to `semantic`.
 
 ---
 
